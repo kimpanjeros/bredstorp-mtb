@@ -428,7 +428,7 @@ function makeFilms(env,getFace){
   return{fov,cut:c,done:t>=f.cuts[2],text:f.text[c]}}
  return{scene,start,update};
 }
-</script><script>{
+</script><script>window.BMTB_DB="https://bredstorp-mtb-default-rtdb.europe-west1.firebasedatabase.app"</script><script>{
 const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,cl=(x,a,b)=>Math.min(b,Math.max(a,x)),ease=(r,dt)=>1-Math.exp(-r*dt);
 const store={get(k){try{return localStorage.getItem('bmtb.'+k)}catch{return null}},set(k,v){try{localStorage.setItem('bmtb.'+k,v)}catch{}}};
 const small=Math.min(innerWidth,innerHeight)<520,fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
@@ -474,7 +474,7 @@ const ranked=k=>RIDERS.map(R=>({R,...best(R.id)})).sort((a,b)=>k==='time'?(a.tim
 function drawBoard(){document.querySelectorAll('.card b small').forEach((e,i)=>{const b=best(RIDERS[i].id);e.textContent=b.time?fmt(b.time,2)+' s':'Ingen tid än'});
  $('st').setAttribute('aria-pressed',sortBy==='time');$('sp2').setAttribute('aria-pressed',sortBy==='points');
  $('rows').replaceChildren(...ranked(sortBy).map((r,i)=>{const li=document.createElement('li'),n=document.createElement('span'),c=document.createElement('canvas'),b=document.createElement('div'),v=document.createElement('em'),has=r[sortBy];n.textContent=has?i+1:'–';c.width=c.height=128;c.getContext('2d').drawImage(faces[r.R.id].card,0,0,128,128);b.textContent=r.R.name;v.textContent=!has?'Inte kört än':sortBy==='time'?fmt(r.time,2)+' s':r.points+' p';li.append(n,c,b,v);return li}));
- $('bn').textContent={load:'Hämtar gemensamma rekord …',on:'Gemensam för alla som spelar. Uppdateras direkt.',ro:'Rekordet kunde inte sparas just nu. Ladda om sidan för att försöka igen.',off:'Den gemensamma listan går inte att nå just nu. Här visas rekorden från den här enheten.'}[bstate]+(!owner&&bstate==='on'?' Dina egna rekord kommer med hos alla när Kim har lagt in din kod.':'');drawCodes()}
+ $('bn').textContent={load:'Hämtar gemensamma rekord …',on:'Gemensam för alla som spelar. Uppdateras direkt.',ro:cloud?'Rekordet kunde inte sparas just nu. Spelet försöker igen automatiskt.':'Rekordet kunde inte sparas just nu. Ladda om sidan för att försöka igen.',off:'Den gemensamma listan går inte att nå just nu. Här visas rekorden från den här enheten.'}[bstate]+(!owner&&!cloud&&bstate==='on'?' Dina egna rekord kommer med hos alla när Kim har lagt in din kod.':'');drawCodes()}
 // skickar bara rekord som slår det gemensamma, en skrivning i taget per cyklist
 // resultatkod: BMTB- + cyklist, hundradelar, poäng, kontrollsumma (bas 36). Fångar skrivfel, inte fusk.
 let owner=false;const b36=(n,l)=>n.toString(36).toUpperCase().padStart(l,'0'),chk=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))%1296;return b36(h,2)};
@@ -483,19 +483,26 @@ const decode=t=>[...t.toUpperCase().matchAll(/BMTB-?([0-9A-Z]{11})(?![0-9A-Z])/g
 const unsent=id=>{const s=shared[id]||none,l=local(id);return(l.time&&(!s.time||l.time<s.time))||l.points>s.points};
 function codeBox(el,list,head){el.hidden=!list.length;if(!list.length)return el.replaceChildren();const p=document.createElement('p');p.textContent=head;el.replaceChildren(p,...list.map(R=>{const d=document.createElement('div'),i=document.createElement('input'),b=document.createElement('button'),txt=encode(R.id,local(R.id));i.readOnly=true;i.id=el.id+'-'+R.id;i.value=txt;i.setAttribute('aria-label','Resultatkod för '+R.name);b.textContent='Kopiera';b.type='button';
  b.onclick=async()=>{const l=local(R.id);try{await navigator.clipboard.writeText(`${R.name}: ${l.time?fmt(l.time,2)+' s, ':''}${l.points} p i Bredstorp MTB. ${txt}`);b.textContent='Kopierad!'}catch{i.focus();i.select();b.textContent='Markerad'}setTimeout(()=>b.textContent='Kopiera',1800)};d.append(i,b);return d}))}
-function drawCodes(){$('oc').hidden=!owner||!sdb;const L=owner?[]:RIDERS.filter(R=>unsent(R.id));codeBox($('gc'),L,'Skicka koden till Kim så hamnar rekordet i topplistan:');codeBox($('dc'),view==='done'?L.filter(R=>R===RIDERS[sel]):[],'Nytt för topplistan! Skicka koden till Kim:')}
+function drawCodes(){$('oc').hidden=!owner||!sdb;const L=owner||cloud?[]:RIDERS.filter(R=>unsent(R.id));codeBox($('gc'),L,'Skicka koden till Kim så hamnar rekordet i topplistan:');codeBox($('dc'),view==='done'?L.filter(R=>R===RIDERS[sel]):[],'Nytt för topplistan! Skicka koden till Kim:')}
 $('oc').onsubmit=async e=>{e.preventDefault();const L=decode($('ci').value),ok=L.filter(Boolean),m=t=>$('cm').textContent=t;if(!ok.length)return m(L.length||$('ci').value.trim()?'Koden stämmer inte. Be om att få den kopierad en gång till.':'Klistra in en kod först.');
  m('Sparar …');if(bstate==='ro')bstate='on';if(bstate!=='on')return m('Topplistan går inte att nå just nu. Försök igen om en stund.');const out=[];for(const c of ok){const id=c.R.id,s=shared[id]||none,n=better(s,c);if(n.time===s.time&&n.points===s.points){out.push(c.R.name+': inget nytt rekord');continue}
   mem[id]=better(mem[id]||none,c);for(let i=0;i<50&&busy[id];i++)await new Promise(r=>setTimeout(r,100));await push(id);if(bstate==='ro')return m('Det gick inte att spara. Försök igen.');out.push(c.R.name+' är inlagd')}
  if(L.length>ok.length)out.push('en kod stämde inte');$('ci').value='';m(out.join(', ')+'.')};
-async function push(id){if(!sdb||!owner||bstate!=='on'||busy[id])return;const s=shared[id]||none,m=better(s,local(id));if(m.time===s.time&&m.points===s.points)return;busy[id]=true;
+// GitHub-versionen: öppen topplista i Firebase Realtime Database (window.BMTB_DB), samma gränssnitt som Claudes db
+const cloud=typeof window.BMTB_DB==='string'&&/^https:\/\//.test(window.BMTB_DB)?window.BMTB_DB.replace(/\/+$/,''):'';
+function cloudDb(){const req=async(p,o)=>{const c=new AbortController(),x=setTimeout(()=>c.abort(),8000);try{const r=await fetch(cloud+'/'+p+'.json',{cache:'no-store',signal:c.signal,...o});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(x)}};
+ const clean=v=>({time:okT(+v?.time),points:okP(+v?.points)});
+ return{collection:n=>({onSnapshot(cb,err){let first=true;const load=async()=>{try{const d=await req(n)||{};first=false;cb({docs:Object.keys(d).map(id=>({id,data:()=>d[id]}))})}catch{if(first)err()}};load();
+   setInterval(()=>{if(!document.hidden&&view!=='ride')load()},10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})}}),
+  doc:p=>({async set(v){for(let i=0;;i++){const m=better(clean(await req(p)),v);try{await req(p,{method:'PUT',body:JSON.stringify(m)});return}catch(e){if(i>1)throw e}}}})}}
+async function push(id){if(!sdb||!(owner||cloud)||bstate!=='on'||busy[id])return;const s=shared[id]||none,m=better(s,local(id));if(m.time===s.time&&m.points===s.points)return;busy[id]=true;
  try{await sdb.doc('scores/'+id).set(m);shared[id]=better(shared[id]||none,m)}catch{bstate='ro'}busy[id]=false;drawBoard()}
 async function connect(){const tm=setTimeout(()=>{if(bstate==='load'){bstate='off';drawBoard()}},10000);
  try{const u=await window.claude?.use?.('user');owner=(await u?.isOwner?.())??false}catch{}
- try{sdb=await window.claude?.use?.('db')}catch{}
+ if(cloud)sdb=cloudDb();else try{sdb=await window.claude?.use?.('db')}catch{}
  if(!sdb){clearTimeout(tm);bstate='off';return drawBoard()}
  try{sdb.collection('scores').onSnapshot(q=>{for(const d of q.docs)if(faces[d.id]){const v=d.data()||{};shared[d.id]={time:okT(v.time),points:okP(v.points)}}
-  if(!q.metadata?.fromCache){clearTimeout(tm);if(bstate!=='ro')bstate='on';RIDERS.forEach(R=>push(R.id))}drawBoard()},()=>{clearTimeout(tm);bstate='off';drawBoard()})}catch{clearTimeout(tm);bstate='off';drawBoard()}}
+  if(!q.metadata?.fromCache){clearTimeout(tm);if(bstate!=='ro'||cloud)bstate='on';RIDERS.forEach(R=>push(R.id))}drawBoard()},()=>{clearTimeout(tm);bstate='off';drawBoard()})}catch{clearTimeout(tm);bstate='off';drawBoard()}}
 $('tb').onclick=$('tb2').onclick=()=>{drawBoard();$('board').classList.add('on');$('bc').focus({preventScroll:true});document.querySelector('#board .box').scrollTop=0};$('bc').onclick=()=>$('board').classList.remove('on');
 $('board').onclick=e=>{if(e.target===$('board'))$('board').classList.remove('on')};addEventListener('keydown',e=>{if(e.code==='Escape')$('board').classList.remove('on')});
 $('st').onclick=()=>{sortBy='time';drawBoard()};$('sp2').onclick=()=>{sortBy='points';drawBoard()};
